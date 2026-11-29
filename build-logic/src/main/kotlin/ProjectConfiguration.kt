@@ -1,9 +1,8 @@
 import ShadowTask.configureDirectRemap
 import ShadowTask.configureManagedDowngrade
-import ShadowTask.configureSpigotShadowTask
+import ShadowTask.configureServerShadow
 import Utils.resolveJavaVersion
 import Utils.supportsJarInJar
-import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import dev.kikugie.stonecutter.build.StonecutterBuildExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.NamedDomainObjectContainer
@@ -11,7 +10,6 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.Copy
 import org.gradle.jvm.tasks.Jar
-import org.gradle.kotlin.dsl.assign
 import org.gradle.kotlin.dsl.expand
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
@@ -225,15 +223,15 @@ object ProjectConfiguration {
 		if(!stonecutter.eval(stonecutter.current.version, ">=26.1")) {
 			val needDowngrade = JavaVersion.current() > resolveJavaVersion()
 			afterEvaluate {
-				if(modPlatformExtension.loader.get() == Loader.SPIGOT) {
-					afterEvaluate {
-						configureSpigotShadowTask()
-					}
-				} else {
-					if (needDowngrade) {
-						configureManagedDowngrade()
-					} else {
-						configureDirectRemap()
+				when(modPlatformExtension.loader.get()) {
+					Loader.VELOCITY -> configureServerShadow()
+					Loader.SPIGOT -> configureServerShadow()
+					else -> {
+						if (needDowngrade) {
+							configureManagedDowngrade()
+						} else {
+							configureDirectRemap()
+						}
 					}
 				}
 			}

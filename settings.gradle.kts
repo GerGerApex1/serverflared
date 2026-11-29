@@ -112,6 +112,10 @@ stonecutter {
 		version("1.8.8-spigot", "1.8.8").buildscript = "build.spigot.gradle.kts"
 		vcsVersion = "1.16.1-spigot"
 	}
+	create("velocity") {
+		version("3.1.2-velocity", "3.1.2").buildscript = "build.velocity.gradle.kts"
+		vcsVersion = "3.1.2-velocity"
+	}
 }
 
 fun isSupported(minorVersion: Int, loader: String): Boolean =

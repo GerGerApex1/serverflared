@@ -3,8 +3,8 @@ enum class Loader(val loader: String) {
 	NEOFORGE("neoforge"),
 	FORGE("forge"),
 	DEOBFUSCATED("deobfuscated"),
-	SPIGOT("spigot");
-
+	SPIGOT("spigot"),
+	VELOCITY("velocity");
 	fun from(version: String): Loader {
 		return entries.find { it.loader == version }!!
 	}

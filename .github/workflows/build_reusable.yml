@@ -32,13 +32,15 @@ jobs:
 
             const modloadersRoot = path.join(process.cwd(), 'modloaders', 'versions');
             const spigotRoot = path.join(process.cwd(), 'spigot', 'versions');
+            const velocityRoot = path.join(process.cwd(), 'velocity', 'versions');
 
             const groups = {
               'fabric': [],
               'neoforge': [],
               'forge-legacy': [],
               'forge-modern': [],
-              'spigot': []
+              'spigot': [],
+              'velocity': []
             };
 
             if (fs.existsSync(modloadersRoot)) {
@@ -73,6 +75,13 @@ jobs:
                 .filter(d => d.isDirectory())
                 .map(d => `:spigot:${d.name}`);
               groups['spigot'].push(...dirs);
+            }
+
+            if (fs.existsSync(velocityRoot)) {
+              const dirs = fs.readdirSync(velocityRoot, { withFileTypes: true })
+                .filter(d => d.isDirectory())
+                .map(d => `:velocity:${d.name}`);
+              groups['velocity'].push(...dirs);
             }
 
             const matrix = Object.entries(groups)

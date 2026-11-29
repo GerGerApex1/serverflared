@@ -42,7 +42,7 @@ object ShadowTask {
 			}
 		}
 	}
-	fun Project.configureSpigotShadowTask() {
+	fun Project.configureServerShadow() {
 		project.tasks.named<ShadowJar>("shadowJar") {
 			archiveClassifier.set("shadow")
 		}
