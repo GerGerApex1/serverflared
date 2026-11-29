@@ -7,9 +7,12 @@ import org.slf4j.LoggerFactory;
 // import org.slf4j.LoggerFactory;
 public class Constants {
 
-	public static final String MOD_ID = "me/gergerapex1/serverflared";
+	public static final String MOD_ID = "serverflared";
 	public static final String MOD_FRIENDLY_NAME = "ServerFlared";
 	public static final String MOD_VERSION = /*$ mod_version*/ "1.0.0";
+	public static final String MOD_AUTHOR = /*$ mod_authors */ "GerGerAypex1";
+	public static final String MOD_DESCRIPTION = /*$ mod_description */ "";
+	public static final String MOD_URL = /*$ mod_url */ "https://github.com/GerGerAypex1/ServerFlared";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_FRIENDLY_NAME);
 
 	// Cloudflared related constants

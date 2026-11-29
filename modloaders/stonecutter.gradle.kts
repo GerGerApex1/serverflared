@@ -43,6 +43,10 @@ stonecutter parameters {
 	swaps["mod_id"] = "\"" + property("mod.id") + "\";"
 	swaps["mod_name"] = "\"" + property("mod.name") + "\";"
 	swaps["mod_group"] = "\"" + property("mod.group") + "\";"
+	swaps["mod_authors"] = "\"" + property("mod.authors") + "\";"
+	swaps["mod_description"] = "\"" + property("mod.description") + "\";"
+	swaps["mod_url"] = "\"" + property("mod.homepage_url") + "\";"
+
 	swaps["minecraft"] = "\"" + node.metadata.version + "\";"
 
 	constants["legacy_forge"] = isLegacyForge
