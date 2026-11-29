@@ -1,4 +1,4 @@
-package me.gergerapex1.serverflared.platform;
+package me.gergerapex1.serverflared.platform.velocity;
 
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;

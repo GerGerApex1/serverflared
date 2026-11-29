@@ -1,4 +1,4 @@
-package me.gergerapex1.serverflared.platform;
+package me.gergerapex1.serverflared.platform.velocity;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;

@@ -1,12 +1,10 @@
-package me.gergerapex1.serverflared.platform;
+package me.gergerapex1.serverflared.platform.velocity;
 
-import com.velocitypowered.api.plugin.Plugin;
-import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import java.nio.file.Path;
-import me.gergerapex1.serverflared.platform.Platform.ModLoader;
+import me.gergerapex1.serverflared.platform.Platform;
 
-public class VelocityPlatform implements Platform{
+public class VelocityPlatform implements Platform {
 	private final ProxyServer server;
 	private final Path dataDirectory;
 	public VelocityPlatform(ProxyServer server, Path dataDirectory) {
