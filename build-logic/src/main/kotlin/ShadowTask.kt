@@ -80,7 +80,6 @@ object ShadowTask {
 
 		tasks.named<ShadowJar>("shadowJar") {
 			configurations = listOf(includeDep.get(), commonDep.get(), shadowImpl)
-			archiveClassifier=""
 		}
 	}
 }
