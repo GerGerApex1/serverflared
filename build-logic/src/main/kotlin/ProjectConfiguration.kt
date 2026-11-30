@@ -189,6 +189,19 @@ object ProjectConfiguration {
 						"pack.mcmeta"
 					)
 				}
+				Loader.VELOCITY -> {
+					filesMatching("velocity-plugin.json") {
+						expand(props)
+					}
+					exclude(
+						"META-INF/mods.toml",
+						"META-INF/neoforge.mods.toml",
+						"fabric.mod.json",
+						"aw/*.cfg",
+						".cache",
+						"pack.mcmeta"
+					)
+				}
 				else -> {
 
 				}

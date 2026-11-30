@@ -1,3 +1,5 @@
+import org.gradle.kotlin.dsl.build
+
 plugins {
 	id("mod-platform")
 	alias(libs.plugins.gradleup.shadow)
@@ -26,4 +28,7 @@ repositories {
 dependencies {
 	common(project(":common"))
 	compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+}
+tasks.build {
+	dependsOn(tasks.shadeDowngradedApi)
 }
