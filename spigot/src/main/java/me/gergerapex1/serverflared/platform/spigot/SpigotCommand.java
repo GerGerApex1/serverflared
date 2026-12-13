@@ -35,6 +35,9 @@ public class SpigotCommand implements CommandExecutor, TabCompleter {
 
             @Override
             public boolean hasPermission(String node, int opLevel) {
+                if (sender.isPermissionSet(node)) {
+                    return sender.hasPermission(node);
+                }
                 return sender.isOp() || sender.hasPermission(node);
             }
 

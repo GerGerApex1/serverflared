@@ -2,6 +2,7 @@ package me.gergerapex1.serverflared.cloudflared.handler;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,8 +20,14 @@ public class TunnelConfig {
 	private List<IngressRule> ingress;
 
 	public TunnelConfig(String hostname, String serviceUrl, String tunnelId) {
+		this(hostname, serviceUrl, tunnelId, null);
+	}
+
+	public TunnelConfig(String hostname, String serviceUrl, String tunnelId, Path credentialsFilePath) {
 		this.tunnelUuid = tunnelId;
-		this.credentialsFile = buildCredentialsFilePath(tunnelId);
+		this.credentialsFile = (credentialsFilePath != null)
+			? credentialsFilePath.toString()
+			: buildCredentialsFilePath(tunnelId);
 
 		this.ingress = new ArrayList<>();
 		// Primary route: e.g., hostname: "mc.example.com", service: "tcp://localhost:25565"
@@ -30,7 +37,10 @@ public class TunnelConfig {
 	}
 
 	private static String buildCredentialsFilePath(String tunnelId) {
-		String userHome = System.getProperty("user.home");
+		String userHome = System.getenv("USERPROFILE");
+		if (userHome == null || userHome.isEmpty()) {
+			userHome = System.getProperty("user.home");
+		}
 		return Paths.get(userHome, Constants.CLOUDFLARED_DIR_NAME, tunnelId + ".json").toString();
 	}
 

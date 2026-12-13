@@ -111,15 +111,15 @@ public final class BrigadierCommand {
             @Override
             public boolean hasPermission(String node, int opLevel) {
                 Boolean fabricPerm = PermissionHelper.checkFabricPermissionsApi(source, node, opLevel);
-                if (Boolean.TRUE.equals(fabricPerm)) {
-                    return true;
+                if (fabricPerm != null) {
+                    return fabricPerm;
                 }
                 Entity entity = source.getEntity();
                 if (entity instanceof ServerPlayer) {
                     UUID uuid = entity.getUUID();
                     Boolean lpPerm = PermissionHelper.checkLuckPerms(uuid, node);
-                    if (Boolean.TRUE.equals(lpPerm)) {
-                        return true;
+                    if (lpPerm != null) {
+                        return lpPerm;
                     }
                 }
                 return hasVanillaOpLevel(source, opLevel);
