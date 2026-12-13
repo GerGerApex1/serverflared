@@ -14,7 +14,7 @@ import net.minecraft.server.MinecraftServer;
 		return FabricLoader.getInstance().isModLoaded(modId);
 	}
 
-	private static MinecraftServer server = null;
+	private static volatile MinecraftServer server = null;
 	public static void initialize() {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> {;
 			FabricPlatform.server = server;
@@ -54,12 +54,14 @@ import net.minecraft.server.MinecraftServer;
 
 	@Override
 	public int getServerPort() {
-		return server.getPort();
+		MinecraftServer current = server;
+		return current != null ? current.getPort() : 25565;
 	}
 
 	@Override
 	public String getLocalAddress() {
-		return server.getLocalIp();
+		MinecraftServer current = server;
+		return current != null ? current.getLocalIp() : "0.0.0.0";
 	}
 }
 //?}

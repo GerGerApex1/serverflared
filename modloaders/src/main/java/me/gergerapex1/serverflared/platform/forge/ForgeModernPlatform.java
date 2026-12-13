@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import net.minecraftforge.fml.loading.FMLPaths;
 public class ForgeModernPlatform implements Platform {
-	private static MinecraftServer serverHook = ServerLifecycleHooks.getCurrentServer();
 	@Override
 	public boolean isModLoaded(String modId) {
 		//$ fml_deobfuscated_isModLoaded
@@ -37,11 +36,13 @@ public class ForgeModernPlatform implements Platform {
     }
     @Override
     public int getServerPort() {
-		return serverHook != null ? serverHook.getPort() : 25565;
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server != null ? server.getPort() : 25565;
     }
     @Override
     public String getLocalAddress() {
-        return serverHook != null ? serverHook.getLocalIp() : "0.0.0.0";
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        return server != null ? server.getLocalIp() : "0.0.0.0";
     }
 }
 *///?}

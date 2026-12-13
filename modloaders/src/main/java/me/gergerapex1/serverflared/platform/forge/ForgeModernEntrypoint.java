@@ -19,7 +19,6 @@ public class ForgeModernEntrypoint {
 		ModPlatformInstance.setPlatform(new ForgeModernPlatform());
         ModPlatformInstance.onInitialize();
 		MinecraftForge.EVENT_BUS.register(this);
-		MinecraftForge.EVENT_BUS.register(ForgeModernPlatform.class);
 	}
 	@SubscribeEvent
     public void serverStarting(ServerStartingEvent event) {

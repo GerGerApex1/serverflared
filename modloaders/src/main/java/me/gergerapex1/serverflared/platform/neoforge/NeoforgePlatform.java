@@ -6,10 +6,10 @@ import java.nio.file.Path;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public class NeoforgePlatform implements Platform {
-	private static final MinecraftServer serverHook = ServerLifecycleHooks.getCurrentServer();
 	@Override
 	public boolean isModLoaded(String modId) {
 		return ModList.get().isLoaded(modId);
@@ -31,25 +31,23 @@ public class NeoforgePlatform implements Platform {
 
     @Override
     public Path getGameDirectory() {
-		//? if >1.21 {
-		return serverHook != null ? serverHook.getServerDirectory() : Path.of(".");
-		//? } else {
-		/^return serverHook != null ? serverHook.getServerDirectory().toPath() : Path.of(".");
-		^///? }
+        return FMLPaths.GAMEDIR.get();
     }
 
     @Override
     public Path getConfigDirectory() {
-        return getGameDirectory().resolve("config");
+        return FMLPaths.CONFIGDIR.get();
     }
 
 	@Override
 	public int getServerPort() {
-		return serverHook != null ? serverHook.getPort() : 25565;
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		return server != null ? server.getPort() : 25565;
 	}
 	@Override
 	public String getLocalAddress() {
-		return serverHook != null ? serverHook.getLocalIp() : "0.0.0.0";
+		MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+		return server != null ? server.getLocalIp() : "0.0.0.0";
 	}
 }
 *///?}

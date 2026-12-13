@@ -67,8 +67,8 @@ public class ForgeLegacyCommand extends CommandBase {
                 Entity entity = sender.getCommandSenderEntity();
                 if (entity instanceof EntityPlayer) {
                     Boolean lp = PermissionHelper.checkLuckPerms(entity.getUniqueID(), node);
-                    if (Boolean.TRUE.equals(lp)) {
-                        return true;
+                    if (lp != null) {
+                        return lp;
                     }
                 }
                 return sender.canCommandSenderUseCommand(opLevel, ServerFlaredCommand.COMMAND_NAME);
@@ -178,8 +178,8 @@ public class ForgeLegacyCommand extends CommandBase {
                 Entity entity = sender.getCommandSenderEntity();
                 if (entity instanceof EntityPlayer) {
                     Boolean lp = PermissionHelper.checkLuckPerms(entity.getUniqueID(), node);
-                    if (Boolean.TRUE.equals(lp)) {
-                        return true;
+                    if (lp != null) {
+                        return lp;
                     }
                 }
                 return sender.canCommandSenderUseCommand(opLevel, ServerFlaredCommand.COMMAND_NAME);
@@ -289,8 +289,8 @@ public class ForgeLegacyCommand extends CommandBase {
                 Entity entity = sender.getCommandSenderEntity();
                 if (entity instanceof EntityPlayer) {
                     Boolean lp = PermissionHelper.checkLuckPerms(entity.getUniqueID(), node);
-                    if (Boolean.TRUE.equals(lp)) {
-                        return true;
+                    if (lp != null) {
+                        return lp;
                     }
                 }
                 return sender.canUseCommand(opLevel, ServerFlaredCommand.COMMAND_NAME);
