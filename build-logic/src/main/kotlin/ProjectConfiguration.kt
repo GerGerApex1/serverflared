@@ -110,7 +110,7 @@ object ProjectConfiguration {
 			var issuesUrl = prop("mod.issues_url")
 			if (issuesUrl == "") issuesUrl = prop("mod.sources_url") + "/issues"
 
-			if (isFabric) {
+			if (isFabric || loader == Loader.VELOCITY) {
 				contributors = contributors.replace(", ", "\", \"")
 				authors = authors.replace(", ", "\", \"")
 			}

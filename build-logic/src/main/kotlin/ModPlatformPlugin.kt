@@ -28,7 +28,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val stonecutter = extensions.getByType<StonecutterBuildExtension>()
 
 		val inferredLoader = project.buildFile.name.substringAfter('.').replace(".gradle.kts", "")
-		val jarTaskName = if (inferredLoader == "spigot") "shadeDowngradedApi" else "shadowJar"
+		val jarTaskName = if (inferredLoader == "spigot" || inferredLoader == "velocity") "shadeDowngradedApi" else "shadowJar"
 		val extension = extensions.create("platform", ModPlatformExtension::class.java).apply {
 			loader.convention(Loader.valueOf(inferredLoader.uppercase()))
 			jarTask.convention(jarTaskName)
@@ -60,6 +60,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val mcVersion = prop("loader.minecraft")
 
 		val stonecutter = extensions.getByType<StonecutterBuildExtension>()
+		val artifactTargetVersion = if (loader == Loader.VELOCITY) stonecutter.current.version else mcVersion
 
 		listOf(
 			"java",
@@ -67,7 +68,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			"idea",
 		).forEach { apply(plugin = it) }
 
-		version = "$modVersion$channelTag+$mcVersion-${loader.loader}"
+		version = "$modVersion$channelTag+$artifactTargetVersion-${loader.loader}"
 		extension.requiredJava.set(
 			resolveJavaVersion()
 		)

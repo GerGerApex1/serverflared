@@ -61,7 +61,7 @@ val deobfuscatedMinecraftVersions = listOf(
  */
 val ciVersions = providers.gradleProperty("ci.versions").orNull
 	?.split(",", ";", " ")
-	?.map { it.trim().removePrefix(":modloaders:").removePrefix(":spigot:") }
+	?.map { it.trim().removePrefix(":modloaders:").removePrefix(":spigot:").removePrefix(":velocity:") }
 	?.filter { it.isNotEmpty() }
 	?.toSet()
 
@@ -107,14 +107,23 @@ stonecutter {
 		}
 	}
 
-	create("spigot") {
-		version("1.16.1-spigot", "1.16.1").buildscript = "build.spigot.gradle.kts"
-		version("1.8.8-spigot", "1.8.8").buildscript = "build.spigot.gradle.kts"
-		vcsVersion = "1.16.1-spigot"
+	val spigotEntries = listOf("1.16.1-spigot", "1.8.8-spigot").filter(::shouldInclude)
+	if (spigotEntries.isNotEmpty()) {
+		create("spigot") {
+			for (projectName in spigotEntries) {
+				version(projectName, projectName.substringBefore('-')).buildscript = "build.spigot.gradle.kts"
+			}
+			if ("1.16.1-spigot" !in spigotEntries) {
+				version("1.16.1-spigot", "1.16.1").buildscript = "build.spigot.gradle.kts"
+			}
+			vcsVersion = "1.16.1-spigot"
+		}
 	}
-	create("velocity") {
-		version("3.1.2-velocity", "3.1.2").buildscript = "build.velocity.gradle.kts"
-		vcsVersion = "3.1.2-velocity"
+	if (shouldInclude("3.1.2-velocity")) {
+		create("velocity") {
+			version("3.1.2-velocity", "3.1.2").buildscript = "build.velocity.gradle.kts"
+			vcsVersion = "3.1.2-velocity"
+		}
 	}
 }
 

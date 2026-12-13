@@ -2,6 +2,7 @@ import Utils.resolveJavaVersion
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import net.fabricmc.loom.task.RemapJarTask
 import org.gradle.api.Project
+import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.assign
 import org.gradle.kotlin.dsl.named
 import xyz.wagyourtail.jvmdg.gradle.task.DowngradeJar
@@ -43,6 +44,10 @@ object ShadowTask {
 		}
 	}
 	fun Project.configureServerShadow() {
+		project.tasks.named<Jar>("jar") {
+			archiveClassifier.set("thin")
+		}
+
 		project.tasks.named<ShadowJar>("shadowJar") {
 			archiveClassifier.set("shadow")
 		}
