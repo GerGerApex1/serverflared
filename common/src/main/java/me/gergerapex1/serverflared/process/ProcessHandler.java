@@ -353,7 +353,6 @@ public class ProcessHandler {
         if (env != null && !env.isEmpty()) {
             processEnv.putAll(env);
         }
-        processBuilder.redirectErrorStream(true);
         return processBuilder.start();
     }
 

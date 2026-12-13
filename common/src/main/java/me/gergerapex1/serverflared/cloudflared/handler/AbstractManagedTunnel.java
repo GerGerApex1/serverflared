@@ -109,7 +109,11 @@ public abstract class AbstractManagedTunnel implements ManagedTunnel {
         }
         String trimmed = line.trim();
         String lower = trimmed.toLowerCase();
-        if (lower.contains("registered tunnel connection") || lower.contains("location=")) {
+        boolean isDisconnectOrError = lower.contains("unregistered tunnel connection")
+            || lower.contains("err ")
+            || lower.contains("error")
+            || lower.contains("failed");
+        if (!isDisconnectOrError && lower.contains("registered tunnel connection")) {
             state = TunnelState.RUNNING;
             StringBuilder detail = new StringBuilder("Connected");
             Matcher locMatcher = LOCATION_PATTERN.matcher(trimmed);
@@ -132,7 +136,7 @@ public abstract class AbstractManagedTunnel implements ManagedTunnel {
             synchronized (edgeConnectionLock) {
                 edgeConnectionLock.notifyAll();
             }
-        } else if (lower.contains("err ") || lower.contains("error") || lower.contains("failed")) {
+        } else if (isDisconnectOrError) {
             lastConnectionDetail = trimmed;
         }
     }

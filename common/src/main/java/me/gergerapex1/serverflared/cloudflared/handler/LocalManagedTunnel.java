@@ -112,7 +112,25 @@ public class LocalManagedTunnel extends AbstractManagedTunnel {
             Constants.LOG.debug("Confirmed tunnel '{}' ({}) does not exist; creating new tunnel",
                 initialTunnelInfo.getName(), initialTunnelInfo.getId());
 
-            TunnelInfo createdTunnel = createTunnel(initialTunnelInfo);
+            final TunnelInfo createdTunnel;
+            if (writeCoordinator != null) {
+                final AtomicReference<TunnelInfo> createdRef = new AtomicReference<>();
+                boolean created = writeCoordinator.executeIfOwner(() -> {
+                    TunnelInfo info = createTunnel(initialTunnelInfo);
+                    createdRef.set(info);
+                    return isVerifiedTunnel(info);
+                });
+                if (!created) {
+                    if (state != TunnelState.ERROR) {
+                        state = TunnelState.ERROR;
+                        lastConnectionDetail = "Failed to create or verify local tunnel";
+                    }
+                    return null;
+                }
+                createdTunnel = createdRef.get();
+            } else {
+                createdTunnel = createTunnel(initialTunnelInfo);
+            }
             if (!isVerifiedTunnel(createdTunnel)) {
                 Constants.LOG.error("Failed to create or verify tunnel for name '{}' and ID '{}'. Aborting tunnel preparation.",
                     initialTunnelInfo.getName(), initialTunnelInfo.getId());
@@ -427,7 +445,7 @@ public class LocalManagedTunnel extends AbstractManagedTunnel {
 
     public synchronized boolean runLocalTunnel(String tunnelIdOrName) {
         return launchTunnelProcess(
-            new SubCommand(Constants.CMD_TUNNEL, "--config", "\"" + tunnelConfigLocation + "\"", Constants.CMD_RUN, tunnelIdOrName),
+            new SubCommand(Constants.CMD_TUNNEL, "--config", tunnelConfigLocation, Constants.CMD_RUN, tunnelIdOrName),
             null,
             LOCAL_UNSET_ENV_KEYS
         );
@@ -441,7 +459,8 @@ public class LocalManagedTunnel extends AbstractManagedTunnel {
         String serviceUrl = formatTcpServiceUrl(localIp, serverPort);
         Constants.LOG.debug("Creating tunnel config for tunnelId: {}, serviceUrl: {}, hostname: {}",
             tunnelId, serviceUrl, hostname);
-        TunnelConfig config = new TunnelConfig(hostname, serviceUrl, tunnelId);
+        Path credentialsPath = (cfHandler != null) ? cfHandler.resolveCredentialsFile(tunnelId) : null;
+        TunnelConfig config = new TunnelConfig(hostname, serviceUrl, tunnelId, credentialsPath);
         Path configPath = getOrCreateTunnelConfig();
         if (configPath == null) {
             return false;

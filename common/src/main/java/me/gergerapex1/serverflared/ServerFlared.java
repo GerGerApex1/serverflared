@@ -104,15 +104,24 @@ public class ServerFlared {
             if (activeTunnel.requiresCliAuth() && !handler.isAuthenticated()) {
                 modDisabled = true;
                 final long authGeneration = initGeneration;
-                // Prevent mod from starting until authentication is done
-                handler.authenticate(null, () -> lifecycleGeneration.get() == authGeneration).thenAccept(v -> {
-                    if (Boolean.TRUE.equals(v)) {
-                        Constants.LOG.info("Authentication completed, resuming mod operation.");
-                        resumeAfterAuthentication(authGeneration);
-                    } else {
-                        Constants.LOG.info("Authentication process went wrong");
-                    }
-                });
+                final Object loginToken = new Object();
+                activeLoginAttempt.set(loginToken);
+                try {
+                    // Prevent mod from starting until authentication is done
+                    handler.authenticate(null, () -> lifecycleGeneration.get() == authGeneration)
+                        .whenComplete((v, throwable) -> {
+                            activeLoginAttempt.compareAndSet(loginToken, null);
+                            if (throwable == null && Boolean.TRUE.equals(v)) {
+                                Constants.LOG.info("Authentication completed, resuming mod operation.");
+                                resumeAfterAuthentication(authGeneration);
+                            } else {
+                                Constants.LOG.info("Authentication process went wrong");
+                            }
+                        });
+                } catch (Throwable t) {
+                    activeLoginAttempt.compareAndSet(loginToken, null);
+                    throw t;
+                }
             }
         }
     }
@@ -614,6 +623,10 @@ public class ServerFlared {
                     sender.sendMessage("\u00A7e[ServerFlared] Tunnel is already running" + (pid > 0 ? " (PID: " + pid + ")" : "") + ".");
                     return;
                 }
+                if (startingStateOwner != null) {
+                    sender.sendMessage("\u00A7e[ServerFlared] Another tunnel start is already in progress. Please wait for it to finish.");
+                    return;
+                }
                 Config currentConfig = (configManager != null) ? configManager.CONFIG : null;
                 mode = getConfiguredMode();
                 if (ConfigManager.isPendingFirstTimeSetup(currentConfig)) {
@@ -645,61 +658,74 @@ public class ServerFlared {
                 startingStateOwner = startAttemptOwner;
             }
 
-            PreparationOutcome outcome = initiateTunnelWithOutcome(startGeneration);
-            if (outcome != PreparationOutcome.PREPARED) {
-                synchronized (LIFECYCLE_LOCK) {
-                    if (startingStateOwner == startAttemptOwner) {
-                        startingStateOwner = null;
-                        if (activeTunnel == targetTunnel
-                            && !targetTunnel.isTunnelRunning()
-                            && targetTunnel.getState() == TunnelState.STARTING) {
-                            if (outcome == PreparationOutcome.BUSY_WRITE_OWNER || outcome == PreparationOutcome.CANCELED) {
-                                targetTunnel.setState(TunnelState.STOPPED);
-                                targetTunnel.setLastConnectionDetail("Stopped");
-                            } else {
-                                targetTunnel.setState(TunnelState.ERROR);
+            try {
+                PreparationOutcome outcome = initiateTunnelWithOutcome(startGeneration);
+                if (outcome != PreparationOutcome.PREPARED) {
+                    synchronized (LIFECYCLE_LOCK) {
+                        if (startingStateOwner == startAttemptOwner) {
+                            startingStateOwner = null;
+                            if (activeTunnel == targetTunnel
+                                && !targetTunnel.isTunnelRunning()
+                                && targetTunnel.getState() == TunnelState.STARTING) {
+                                if (outcome == PreparationOutcome.BUSY_WRITE_OWNER || outcome == PreparationOutcome.CANCELED) {
+                                    targetTunnel.setState(TunnelState.STOPPED);
+                                    targetTunnel.setLastConnectionDetail("Stopped");
+                                } else {
+                                    targetTunnel.setState(TunnelState.ERROR);
+                                }
                             }
                         }
                     }
-                }
-                if (outcome == PreparationOutcome.BUSY_WRITE_OWNER) {
-                    sender.sendMessage(
-                        "\u00A7e[ServerFlared] Another tunnel reload or start is already in progress. Please retry /serverflared start after it finishes."
-                    );
-                } else if (outcome == PreparationOutcome.CANCELED || lifecycleGeneration.get() != startGeneration) {
-                    sender.sendMessage("\u00A7e[ServerFlared] Tunnel start was canceled by a concurrent stop or reload.");
-                } else {
-                    sender.sendMessage("\u00A7c[ServerFlared] Failed to prepare tunnel: " + targetTunnel.getLastConnectionDetail());
-                }
-                return;
-            }
-
-            boolean started;
-            String hostName;
-            synchronized (LIFECYCLE_LOCK) {
-                if (startingStateOwner == startAttemptOwner) {
-                    startingStateOwner = null;
-                }
-                if (lifecycleGeneration.get() != startGeneration
-                    || activeTunnel != targetTunnel
-                    || configManager == null
-                    || configManager.CONFIG == null) {
-                    sender.sendMessage("\u00A7e[ServerFlared] Tunnel start was canceled by a concurrent stop or reload.");
+                    if (outcome == PreparationOutcome.BUSY_WRITE_OWNER) {
+                        sender.sendMessage(
+                            "\u00A7e[ServerFlared] Another tunnel reload or start is already in progress. Please retry /serverflared start after it finishes."
+                        );
+                    } else if (outcome == PreparationOutcome.CANCELED || lifecycleGeneration.get() != startGeneration) {
+                        sender.sendMessage("\u00A7e[ServerFlared] Tunnel start was canceled by a concurrent stop or reload.");
+                    } else {
+                        sender.sendMessage("\u00A7c[ServerFlared] Failed to prepare tunnel: " + targetTunnel.getLastConnectionDetail());
+                    }
                     return;
                 }
-                started = activeTunnel.startTunnel(configManager.CONFIG, info);
-                hostName = configManager.CONFIG.getHostName();
-                if (started) {
-                    launchedGeneration = startGeneration;
-                    modDisabled = false;
-                    firstTimeMode = false;
-                }
-            }
 
-            if (started) {
-                sender.sendMessage("\u00A7a[ServerFlared] Tunnel started successfully (" + mode.name() + ") for \u00A7f" + hostName);
-            } else {
-                sender.sendMessage("\u00A7c[ServerFlared] Failed to start cloudflared tunnel. Check server logs for details.");
+                boolean started;
+                String hostName;
+                synchronized (LIFECYCLE_LOCK) {
+                    if (startingStateOwner == startAttemptOwner) {
+                        startingStateOwner = null;
+                    }
+                    if (lifecycleGeneration.get() != startGeneration
+                        || activeTunnel != targetTunnel
+                        || configManager == null
+                        || configManager.CONFIG == null) {
+                        sender.sendMessage("\u00A7e[ServerFlared] Tunnel start was canceled by a concurrent stop or reload.");
+                        return;
+                    }
+                    if (activeTunnel.isTunnelRunning()) {
+                        long pid = activeTunnel.getActivePid();
+                        sender.sendMessage("\u00A7e[ServerFlared] Tunnel is already running" + (pid > 0 ? " (PID: " + pid + ")" : "") + ".");
+                        return;
+                    }
+                    started = activeTunnel.startTunnel(configManager.CONFIG, info);
+                    hostName = configManager.CONFIG.getHostName();
+                    if (started) {
+                        launchedGeneration = startGeneration;
+                        modDisabled = false;
+                        firstTimeMode = false;
+                    }
+                }
+
+                if (started) {
+                    sender.sendMessage("\u00A7a[ServerFlared] Tunnel started successfully (" + mode.name() + ") for \u00A7f" + hostName);
+                } else {
+                    sender.sendMessage("\u00A7c[ServerFlared] Failed to start cloudflared tunnel. Check server logs for details.");
+                }
+            } finally {
+                synchronized (LIFECYCLE_LOCK) {
+                    if (startingStateOwner == startAttemptOwner) {
+                        startingStateOwner = null;
+                    }
+                }
             }
         }, ASYNC_EXECUTOR);
     }
