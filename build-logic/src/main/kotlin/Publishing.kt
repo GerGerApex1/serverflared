@@ -36,7 +36,8 @@ object Publishing {
 				dryRun = true
 			}
 
-			val currentVersion = stonecutter.current.version
+			val displayVersion = if (loader == "velocity") "1.8.9" else stonecutter.current.version
+			val publishMcVersion = prop("loader.minecraft").ifBlank { displayVersion }
 			val deps = ext.dependencies
 
 			val prebuiltDir = rootProject.file("build/libs/$modVersion")
@@ -45,7 +46,7 @@ object Publishing {
 
 			if (prebuiltJar.exists()) {
 				file.set(prebuiltJar)
-			} else if (loader == "spigot") {
+			} else if (loader == "spigot" || loader == "velocity") {
 				val jarTask = tasks.named("shadeDowngradedApi").map { it as Jar }
 				file.set(jarTask.flatMap(Jar::getArchiveFile))
 			} else {
@@ -65,12 +66,12 @@ object Publishing {
 			modLoaders.add(loader)
 
 			displayName =
-				"${prop("mod.name")} $modVersion ${loader.replaceFirstChar(Char::titlecase)} $currentVersion"
+				"${prop("mod.name")} $modVersion ${loader.replaceFirstChar(Char::titlecase)} $displayVersion"
 
-			modrinth(deps, currentVersion, additionalVersions, mrStaging, modrinthAccessToken)
+			modrinth(deps, publishMcVersion, additionalVersions, mrStaging, modrinthAccessToken)
 			if (!mrStaging && enableCurseforge) curseforge(
 				deps,
-				currentVersion,
+				publishMcVersion,
 				additionalVersions,
 				false,
 				curseforgeAccessToken
