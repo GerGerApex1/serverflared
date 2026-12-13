@@ -8,6 +8,7 @@ import com.velocitypowered.api.command.BrigadierCommand;
 import com.velocitypowered.api.command.CommandManager;
 import com.velocitypowered.api.command.CommandMeta;
 import com.velocitypowered.api.command.CommandSource;
+import com.velocitypowered.api.permission.Tristate;
 import com.velocitypowered.api.proxy.ConsoleCommandSource;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
@@ -17,6 +18,7 @@ import me.gergerapex1.serverflared.command.ServerFlaredCommand;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
 public class VelocityCommand {
 	private VelocityCommand() {
@@ -92,8 +94,12 @@ public class VelocityCommand {
 				if (isConsole()) {
 					return true;
 				}
-				if (source.hasPermission(node)) {
+				Tristate permState = source.getPermissionValue(node);
+				if (permState == Tristate.TRUE) {
 					return true;
+				}
+				if (permState == Tristate.FALSE) {
+					return false;
 				}
 				if (source instanceof Player player) {
 					Boolean lpPerm = PermissionHelper.checkLuckPerms(player.getUniqueId(), node);
@@ -129,7 +135,10 @@ public class VelocityCommand {
 	}
 
 	private static Component createLiteralComponent(String text) {
-		return Component.text(text);
+		if (text == null || text.isEmpty()) {
+			return Component.empty();
+		}
+		return LegacyComponentSerializer.legacySection().deserialize(text);
 	}
 
 	private static void sendComponent(CommandSource source, Component component) {
@@ -138,19 +147,17 @@ public class VelocityCommand {
 
 	private static void sendClickableUrlComponent(CommandSource source, String text, String url) {
 		Component hoverText = createLiteralComponent("\u00A7eClick to open URL:\n\u00A7b" + url);
-		Component comp = createLiteralComponent(text).style(style ->
-				style.clickEvent(ClickEvent.openUrl(url))
-						.hoverEvent(HoverEvent.showText(hoverText))
-		);
+		Component comp = createLiteralComponent(text)
+				.clickEvent(ClickEvent.openUrl(url))
+				.hoverEvent(HoverEvent.showText(hoverText));
 		sendComponent(source, comp);
 	}
 
 	private static void sendCopyableTextComponent(CommandSource source, String text, String copyValue) {
-        Component hoverText = createLiteralComponent("\u00A7eClick to copy command to clipboard");
-        Component comp = createLiteralComponent(text).style(style ->
-            style.clickEvent(ClickEvent.copyToClipboard(copyValue))
-                 .hoverEvent(HoverEvent.showText(hoverText))
-        );
-        sendComponent(source, comp);
+		Component hoverText = createLiteralComponent("\u00A7eClick to copy command to clipboard");
+		Component comp = createLiteralComponent(text)
+				.clickEvent(ClickEvent.copyToClipboard(copyValue))
+				.hoverEvent(HoverEvent.showText(hoverText));
+		sendComponent(source, comp);
 	}
 }

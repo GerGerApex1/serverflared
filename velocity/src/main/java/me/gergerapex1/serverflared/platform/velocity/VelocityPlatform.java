@@ -1,6 +1,8 @@
 package me.gergerapex1.serverflared.platform.velocity;
 
 import com.velocitypowered.api.proxy.ProxyServer;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import me.gergerapex1.serverflared.platform.Platform;
 
@@ -24,22 +26,34 @@ public class VelocityPlatform implements Platform {
 
 	@Override
 	public Path getGameDirectory() {
-		return dataDirectory.getParent().getParent();
+		Path normalized = dataDirectory.toAbsolutePath().normalize();
+		Path pluginsDir = normalized.getParent();
+		Path rootDir = (pluginsDir != null) ? pluginsDir.getParent() : null;
+		if (rootDir != null) {
+			return rootDir;
+		}
+		return (pluginsDir != null) ? pluginsDir : normalized;
 	}
 
 	@Override
 	public Path getConfigDirectory() {
-		return dataDirectory;
+		return dataDirectory.toAbsolutePath().normalize();
 	}
 
 	@Override
 	public int getServerPort() {
-		return server.getBoundAddress().getPort();
+		InetSocketAddress bound = server.getBoundAddress();
+		return bound != null ? bound.getPort() : 25565;
 	}
 
 	@Override
 	public String getLocalAddress() {
-		return server.getBoundAddress().getAddress().getHostAddress();
+		InetSocketAddress bound = server.getBoundAddress();
+		if (bound == null) {
+			return "localhost";
+		}
+		InetAddress addr = bound.getAddress();
+		return addr != null ? addr.getHostAddress() : bound.getHostString();
 	}
 
 	@Override

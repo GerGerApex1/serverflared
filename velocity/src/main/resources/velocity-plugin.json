@@ -1,12 +1,10 @@
 {
-
-  "id": "serverflared",
+  "id": "${id}",
   "main": "${group}.${id}.platform.velocity.VelocityEntrypoint",
   "name": "${name}",
-  "version": "1.0.0",
+  "version": "${version}",
   "description": "${description}",
   "url": "${homepage_url}",
-  "authors": [ ${authors} ],
-  "dependencies": [
-  ]
+  "authors": ["${authors}"],
+  "dependencies": []
 }

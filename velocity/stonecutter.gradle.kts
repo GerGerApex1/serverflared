@@ -27,8 +27,6 @@ stonecutter tasks {
 }
 
 stonecutter parameters {
-	val parts = node.metadata.version.split("-")
-	val pre1_16 = parts[0] == "1.8.8"
 	constants.match(node.metadata.project.substringAfterLast('-'), "fabric", "neoforge", "forge", "spigot", "velocity")
 	filters.include("**/*.fsh", "**/*.vsh")
 	swaps["mod_version"] = "\"" + property("mod.version") + "\";"
@@ -40,6 +38,5 @@ stonecutter parameters {
 	swaps["mod_url"] = "\"" + property("mod.homepage_url") + "\";"
 
 	swaps["minecraft"] = "\"" + node.metadata.version + "\";"
-	constants["legacySpigot"] = pre1_16
 	constants["release"] = property("mod.id") != "modtemplate"
 }

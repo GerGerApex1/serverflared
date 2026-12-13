@@ -11,7 +11,7 @@ stonecutter {
 }
 java {
 	toolchain {
-		languageVersion.set(JavaLanguageVersion.of(25))
+		languageVersion.set(JavaLanguageVersion.of(17))
 	}
 }
 
@@ -27,7 +27,7 @@ repositories {
 }
 dependencies {
 	common(project(":common"))
-	compileOnly("com.velocitypowered:velocity-api:4.3.2-SNAPSHOT")
+	compileOnly("com.velocitypowered:velocity-api:${prop("deps.velocity.api")}")
 }
 tasks.build {
 	dependsOn(tasks.shadeDowngradedApi)
