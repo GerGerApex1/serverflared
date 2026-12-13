@@ -50,6 +50,10 @@ public class YamlHandler {
             return yamlMapper.readValue(reader, clazz);
         }
     }
+
+    public <T> T convertValue(Object fromValue, Class<T> clazz) {
+        return yamlMapper.convertValue(fromValue, clazz);
+    }
     public <T> void writeToYaml(String filePath, T object) throws IOException {
         byte[] bytes = renderToYamlBytes(object);
         writeBytesAtomically(Paths.get(filePath), bytes);

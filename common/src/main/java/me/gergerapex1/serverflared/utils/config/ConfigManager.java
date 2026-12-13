@@ -56,8 +56,12 @@ public class ConfigManager {
                 effectiveBytes = migrateConfigFile(configFilePath, rawBytes);
                 loaded = handler.readFromYamlBytes(effectiveBytes, Config.class);
             } catch (JsonProcessingException | RuntimeException e) {
-                Constants.LOG.warn("Failed to parse config, replacing with default ({})", e.getClass().getSimpleName());
-                replaceWithDefault(configFilePath);
+                Constants.LOG.error(
+                    "Failed to parse config.yml ({}); preserving existing config.yml untouched and using safe defaults in memory.",
+                    e.getClass().getSimpleName()
+                );
+                CONFIG = new Config();
+                firstTime = true;
                 return;
             }
             String revision = sha256Hex(effectiveBytes);
@@ -94,7 +98,10 @@ public class ConfigManager {
 
         // Rename old key to new key
         if (data.containsKey("subdomain")) {
-            data.put("hostName", data.remove("subdomain"));
+            Object oldSubdomain = data.remove("subdomain");
+            if (!data.containsKey("hostName")) {
+                data.put("hostName", oldSubdomain);
+            }
             migrated = true;
         }
 
@@ -139,7 +146,7 @@ public class ConfigManager {
 
         if (migrated) {
             // Rewrite file with migrated keys AND regenerated comments
-            Config tempConfig = handler.readFromYamlBytes(rawBytes, Config.class);
+            Config tempConfig = handler.convertValue(data, Config.class);
             if (tempConfig != null) {
                 tempConfig.setVersion(Config.CURRENT_VERSION);
                 tempConfig.getRemote(); // ensure non-null for comment generation
