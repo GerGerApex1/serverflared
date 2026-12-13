@@ -1,15 +1,19 @@
 package me.gergerapex1.serverflared.cloudflared.handler;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -54,30 +58,62 @@ public class CloudFlaredHandler {
         }
 
         Platform osArch = Platform.detect();
+        if (osArch == Platform.UNKNOWN) {
+            Constants.LOG.error(
+                "Unsupported OS/architecture ({} / {}) for automatic cloudflared download. "
+                    + "Please install cloudflared manually and ensure it is available on PATH.",
+                System.getProperty("os.name"),
+                System.getProperty("os.arch")
+            );
+            return null;
+        }
+
         String binaryName = buildBinaryName(osArch);
 
-        Path existing = findExistingBinary(binariesFolder);
+        Path existing = findExistingBinary(binariesFolder, osArch);
         if (existing != null) {
             setExecutableIfNeeded(existing, osArch);
-            return new CloudFlaredHandler(existing.toString());
+            if (BinaryHandler.checkCloudflaredVersion(existing.toString())) {
+                return new CloudFlaredHandler(existing.toString());
+            }
+            Constants.LOG.warn("Existing cloudflared binary '{}' failed verification; removing and re-downloading.", existing);
+            try {
+                Files.deleteIfExists(existing);
+            } catch (IOException e) {
+                Constants.LOG.warn("Failed to delete corrupt binary '{}': {}", existing, e.getMessage());
+            }
         }
 
-        Download.binary(binaryName, binaryName, binariesFolder.toString());
-		Download.downloadLicense(binariesFolder.toString());
-        if (osArch.getOs().equals("mac")) {
-            extractMacBinary(binariesFolder, binaryName);
+        boolean downloaded = Download.binary(binaryName, binaryName, binariesFolder.toString());
+        if (!downloaded) {
+            Constants.LOG.error("Failed to download cloudflared binary '{}'.", binaryName);
+            return null;
+        }
+        Download.downloadLicense(binariesFolder.toString());
+        if (osArch.isArchive()) {
+            boolean extracted = extractMacBinary(binariesFolder, binaryName);
+            try {
+                Files.deleteIfExists(binariesFolder.resolve(binaryName));
+            } catch (IOException ignored) {
+            }
+            if (!extracted) {
+                Constants.LOG.error("Failed to extract macOS cloudflared archive '{}'.", binaryName);
+                return null;
+            }
         }
 
-        Path after = findExistingBinary(binariesFolder);
+        Path after = findExistingBinary(binariesFolder, osArch);
         if (after != null) {
             setExecutableIfNeeded(after, osArch);
-            return new CloudFlaredHandler(after.toString());
+            if (BinaryHandler.checkCloudflaredVersion(after.toString())) {
+                return new CloudFlaredHandler(after.toString());
+            }
+            Constants.LOG.error("Downloaded cloudflared binary '{}' failed version verification.", after);
+            return null;
         }
 
-        // 5) Fallback to previously constructed path (original behavior).
-        String binaryPath = Paths.get(binariesFolder.toString(),
-            Constants.CLOUDFLARED_BINARY_NAME + osArch.getFileExtension()).toString();
-        return new CloudFlaredHandler(binaryPath);
+        Constants.LOG.error("Cloudflared binary could not be located in '{}' after download.", binariesFolder);
+        return null;
     }
 
     private static Path createBinariesFolder() {
@@ -98,29 +134,66 @@ public class CloudFlaredHandler {
                osArch.getArch() + osArch.getFileExtension();
     }
 
-    private static void extractMacBinary(Path binariesFolder, String binaryName) {
+    private static boolean extractMacBinary(Path binariesFolder, String binaryName) {
         ProcessBuilder processBuilder = new ProcessBuilder(
-            "tar", "-xvzf",
+            "tar", "-xzf",
             Paths.get(binariesFolder.toString(), binaryName).toString(),
             "-C", binariesFolder.toString()
-        );
+        ).redirectErrorStream(true);
+        Process process = null;
         try {
-            Process process = processBuilder.start();
-            process.waitFor();
-        } catch (IOException | InterruptedException e) {
+            process = processBuilder.start();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    Constants.LOG.debug("tar: {}", line);
+                }
+            }
+            boolean finished = process.waitFor(60L, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                Constants.LOG.error("Timed out extracting macOS cloudflared archive '{}'.", binaryName);
+                return false;
+            }
+            int exitCode = process.exitValue();
+            if (exitCode != 0) {
+                Constants.LOG.error("tar extraction failed with exit code {}", exitCode);
+                return false;
+            }
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (process != null) {
+                process.destroyForcibly();
+            }
+            Constants.LOG.error("Interrupted while extracting Mac binary", e);
+            return false;
+        } catch (IOException e) {
             Constants.LOG.error("Failed to extract Mac binary", e);
+            return false;
         }
     }
-    private static Path findExistingBinary(Path binariesFolder) {
+    private static Path findExistingBinary(Path binariesFolder, Platform osArch) {
+        boolean expectExe = osArch != null && "windows".equals(osArch.getOs());
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(binariesFolder)) {
             for (Path p : stream) {
-                String name = p.getFileName().toString().toLowerCase();
-                if (name.startsWith(Constants.CLOUDFLARED_BINARY_NAME.toLowerCase())) {
-                    // Prefer an actual file (not directory)
-                    if (Files.isRegularFile(p)) {
-                        return p;
-                    }
+                if (!Files.isRegularFile(p)) {
+                    continue;
                 }
+                String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (!name.startsWith(Constants.CLOUDFLARED_BINARY_NAME.toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
+                if (name.endsWith(".tgz") || name.endsWith(".tar.gz") || name.endsWith(".part") || name.endsWith(".tmp")) {
+                    continue;
+                }
+                if (expectExe && !name.endsWith(".exe")) {
+                    continue;
+                }
+                if (!expectExe && name.endsWith(".exe")) {
+                    continue;
+                }
+                return p;
             }
         } catch (IOException e) {
             Constants.LOG.debug("Error while searching for existing binary", e);
@@ -178,6 +251,27 @@ public class CloudFlaredHandler {
             };
         }
     }
+    public Path resolveCredentialsFile(String tunnelId) {
+        String fileName = tunnelId + ".json";
+        String userHome = getUserHome();
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        for (Path dir : getCloudflaredPaths(userHome, os)) {
+            Path candidate = dir.resolve(fileName);
+            try {
+                if (Files.isRegularFile(candidate)) {
+                    return candidate;
+                }
+            } catch (Exception e) {
+                Constants.LOG.debug("Failed checking credentials file at {}", candidate, e);
+            }
+        }
+        Path existingDir = getCloudflaredDirectory();
+        if (existingDir != null) {
+            return existingDir.resolve(fileName);
+        }
+        return Paths.get(userHome, Constants.CLOUDFLARED_DIR_NAME, fileName);
+    }
+
     public boolean isAuthenticated() {
         Path cloudflaredDir = getCloudflaredDirectory();
         if (cloudflaredDir != null) {
@@ -234,13 +328,14 @@ public class CloudFlaredHandler {
 			}
 		};
 		try {
+			cancelAuthentication();
 			Process process = processHandler.runAsyncIfAllowed(
 					new SubCommand(Constants.CMD_TUNNEL, Constants.CMD_LOGIN),
 					null,
 					null,
 					lineHandler,
 					err -> {
-						Constants.LOG.error(err);
+						Constants.LOG.debug(err);
 						lineHandler.accept(err);
 					},
 					isStillAllowed
@@ -249,8 +344,14 @@ public class CloudFlaredHandler {
 				result.complete(false);
 				return result;
 			}
-			activeAuthProcess.set(process);
-			activeAuthFuture.set(result);
+			Process previousProcess = activeAuthProcess.getAndSet(process);
+			if (previousProcess != null && previousProcess != process && previousProcess.isAlive()) {
+				previousProcess.destroyForcibly();
+			}
+			CompletableFuture<Boolean> previousFuture = activeAuthFuture.getAndSet(result);
+			if (previousFuture != null && previousFuture != result) {
+				previousFuture.complete(false);
+			}
 			if (isStillAllowed != null && !isStillAllowed.getAsBoolean()) {
 				cancelAuthentication();
 				return result;

@@ -6,9 +6,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import me.gergerapex1.serverflared.Constants;
 
 public class Download {
@@ -26,15 +28,16 @@ public class Download {
 			Constants.LOG.error("Failed to download license: {}", e.getMessage(), e);
 		}
 	}
-    public static void binary(String archiveName, String filename, String savedDir) {
+    public static boolean binary(String archiveName, String filename, String savedDir) {
         try {
             String downloadUrl = BASE_URL + archiveName;
             Path outputPath = prepareOutputPath(savedDir, filename);
-			Constants.LOG.info("Downloading binary from {} to {}", downloadUrl, outputPath);
+            Constants.LOG.info("Downloading binary from {} to {}", downloadUrl, outputPath);
             URI uri = URI.create(downloadUrl);
-            downloadFile(uri, outputPath);
+            return downloadFile(uri, outputPath);
         } catch (IOException e) {
             Constants.LOG.error("Failed to download binary: {}", e.getMessage(), e);
+            return false;
         }
     }
 
@@ -47,45 +50,74 @@ public class Download {
         return outputPath;
     }
 
-    private static void downloadFile(URI uri, Path outputPath) throws IOException {
+    private static boolean downloadFile(URI uri, Path outputPath) throws IOException {
         HttpURLConnection conn = openConnectionFollowRedirects(uri);
         int code = conn.getResponseCode();
         if (code == HTTP_OK) {
             long contentLength = conn.getContentLengthLong();
-            try (InputStream in = conn.getInputStream();
-                 OutputStream out = Files.newOutputStream(outputPath)) {
-                byte[] buffer = new byte[BUFFER_SIZE];
-                int bytesRead;
+            Path parent = outputPath.getParent();
+            Path tempFile = (parent != null)
+                ? Files.createTempFile(parent, outputPath.getFileName().toString() + ".", ".part")
+                : Files.createTempFile(outputPath.getFileName().toString() + ".", ".part");
+            boolean moved = false;
+            try {
                 long totalRead = 0;
-                int lastLoggedPercent = -1;
-                long lastLoggedBytes = 0;
-                while ((bytesRead = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, bytesRead);
-                    totalRead += bytesRead;
-                    if (contentLength > 0) {
-                        int percent = (int) (totalRead * 100 / contentLength);
-                        if (percent != lastLoggedPercent && percent % 5 == 0) {
-                            Constants.LOG.info("Downloading {}: {}% ({}/{})", outputPath.getFileName(), percent, totalRead, contentLength);
-                            lastLoggedPercent = percent;
-                        }
-                    } else {
-                        // Unknown total size - log every ~1MB progress
-                        if (totalRead - lastLoggedBytes >= 1_000_000) {
-                            Constants.LOG.info("Downloading {}: {} bytes", outputPath.getFileName(), totalRead);
-                            lastLoggedBytes = totalRead;
+                try (InputStream in = conn.getInputStream();
+                     OutputStream out = Files.newOutputStream(tempFile)) {
+                    byte[] buffer = new byte[BUFFER_SIZE];
+                    int bytesRead;
+                    int lastLoggedPercent = -1;
+                    long lastLoggedBytes = 0;
+                    while ((bytesRead = in.read(buffer)) != -1) {
+                        out.write(buffer, 0, bytesRead);
+                        totalRead += bytesRead;
+                        if (contentLength > 0) {
+                            int percent = (int) (totalRead * 100 / contentLength);
+                            if (percent != lastLoggedPercent && percent % 5 == 0) {
+                                Constants.LOG.info("Downloading {}: {}% ({}/{})", outputPath.getFileName(), percent, totalRead, contentLength);
+                                lastLoggedPercent = percent;
+                            }
+                        } else {
+                            // Unknown total size - log every ~1MB progress
+                            if (totalRead - lastLoggedBytes >= 1_000_000) {
+                                Constants.LOG.info("Downloading {}: {} bytes", outputPath.getFileName(), totalRead);
+                                lastLoggedBytes = totalRead;
+                            }
                         }
                     }
                 }
+                if (contentLength >= 0 && totalRead != contentLength) {
+                    Constants.LOG.error(
+                        "Downloaded file '{}' was truncated ({} of {} bytes).",
+                        outputPath.getFileName(), totalRead, contentLength
+                    );
+                    return false;
+                }
+                try {
+                    Files.move(tempFile, outputPath, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tempFile, outputPath, StandardCopyOption.REPLACE_EXISTING);
+                }
+                moved = true;
+                return true;
             } finally {
                 conn.disconnect();
+                if (!moved) {
+                    try {
+                        Files.deleteIfExists(tempFile);
+                    } catch (IOException ignored) {
+                    }
+                }
             }
         } else {
-            Constants.LOG.error("Failed to download binary: HTTP {}", code);
+            Constants.LOG.error("Failed to download file '{}': HTTP {}", outputPath.getFileName(), code);
             conn.disconnect();
+            return false;
         }
     }
 
     private static HttpURLConnection openConnectionFollowRedirects(URI uri) throws IOException {
+        boolean requireHttps = "https".equalsIgnoreCase(uri.getScheme());
         URI current = uri;
         int redirects = 0;
         while (redirects <= MAX_REDIRECTS) {
@@ -103,7 +135,11 @@ public class Download {
                 String loc = conn.getHeaderField("Location");
                 conn.disconnect();
                 if (loc == null) throw new IOException("Redirect without Location header");
-                current = current.resolve(loc);
+                URI next = current.resolve(loc);
+                if (requireHttps && !"https".equalsIgnoreCase(next.getScheme())) {
+                    throw new IOException("Refusing insecure redirect to non-HTTPS URL: " + next);
+                }
+                current = next;
                 redirects++;
                 continue;
             }
